@@ -63,6 +63,10 @@ NSNotificationName const WVSSPreviewStopped = @"webviewscreensaver.preview.stopp
   if (self) {
     WVSSLog(@"%@", self);
     [self setAutoresizesSubviews:YES];
+    // Layer-back the saver view so the WKWebView (always layer-backed) composites into the same
+    // layer tree instead of being mixed with legacy drawRect: drawing, which can tear or flicker.
+    self.wantsLayer = YES;
+    self.layer.backgroundColor = NSColor.blackColor.CGColor;
 
     _currentIndex = 0;
 
@@ -194,11 +198,26 @@ NSNotificationName const WVSSPreviewStopped = @"webviewscreensaver.preview.stopp
   preferences.javaScriptCanOpenWindowsAutomatically = NO;
   configuration.preferences = preferences;
 
+  // Let pages autoplay muted/unmuted video and audio without a click, as a screen saver can never
+  // receive one.
+  configuration.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+  // Identify as Safari so sites serve their modern (not legacy/unsupported browser) code paths.
+  configuration.applicationNameForUserAgent = @"Version/26.0 Safari/605.1.15";
+
   WKWebView *webView = [[WKWebView alloc] initWithFrame:frame configuration:configuration];
   webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+  webView.wantsLayer = YES;
+
+  if (@available(macOS 13.3, *)) {
+    // Allows attaching Safari's Web Inspector (Develop menu) to the running screen saver.
+    webView.inspectable = YES;
+  }
 
   NSColor *color = [NSColor colorWithCalibratedWhite:0.0 alpha:1.0];
   webView.layer.backgroundColor = color.CGColor;
+  if (@available(macOS 12.0, *)) {
+    webView.underPageBackgroundColor = color;
+  }
   [webView setValue:@(YES)
              forKey:@"drawsTransparentBackground"];  // Deprecated and internal but works
 
@@ -334,8 +353,16 @@ NSNotificationName const WVSSPreviewStopped = @"webviewscreensaver.preview.stopp
   // Don't open new windows.
   if (navigationAction.targetFrame == nil) {
     decisionHandler(WKNavigationActionPolicyCancel);
+    return;  // The handler must be called exactly once; calling it twice throws.
   }
   decisionHandler(WKNavigationActionPolicyAllow);
+}
+
+// If the web content process crashes or is killed (e.g. under memory pressure during a long
+// screen saver session) the view goes blank. Reload the current address instead.
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+  WVSSLog(@"Web content process terminated, reloading");
+  [webView reload];
 }
 
 #pragma mark - System Screensaver Notifications

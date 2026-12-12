@@ -56,6 +56,14 @@ E.g. `file:///Users/myUser/mySreensaver/index.html`
 
 **Note**: If you are running **Catalina** or newer the provided path cannot reside in your personal folders which require extra permissions (this includes things like *Downloads*, *Documents* or *Desktop*) but can be anywhere else in your user's folder.
 
+### Debugging a page
+On macOS 13.3 or later the screensaver's web view can be inspected with Safari's Web Inspector:
+enable **Settings > Advanced > Show features for web developers** in Safari, start the screensaver
+preview, and pick it from the **Develop** menu. The console there shows the page's errors and logs.
+
+The screensaver uses the system's WebKit, the same engine as Safari, so it gets engine updates
+along with macOS and Safari updates.
+
 ### Configuration for IT
 If you are interested in scripting configuration changes, WebViewScreenSaver, like most other screensavers, makes use of the macOS `defaults` system.
 
